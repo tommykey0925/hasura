@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: tasker-validation
+  datasource:
+    # Disable datasource auto-configuration for validation service
+    enabled: false
+  jpa:
+    # Disable JPA auto-configuration
+    enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration
+
+  # CORS Configuration for Docker Container Networking
+  web:
+    cors:
+      allowed-origins:
+        - "http://hasura:8080"     # Hasura GraphQL container (PRIMARY)
+        - "http://localhost:8000"  # Hasura host port mapping
+        - "http://localhost:3000"  # Frontend development server (external)
+        - "http://localhost:5173"  # Vite development server (external)
+        - "http://keycloak:8080"   # Keycloak container
+      allowed-methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      allowed-headers:
+        - "*"
+      allow-credentials: true
+      max-age: 3600
+
+  # Security Configuration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak JWT configuration
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/tasker}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/tasker/protocol/openid-connect/certs}
+
+server:
+  port: 8080
+  # Error handling configuration
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: on_param
+    include-exception: false
+
+# Management endpoints for health checks
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+  info:
+    env:
+      enabled: true
+
+# Application-specific configuration
+tasker:
+  validation:
+    # API rate limiting
+    rate-limit:
+      enabled: true
+      requests-per-minute: 100
+
+    # Validation service configuration
+    timeout:
+      seconds: 30
+
+    # Business rules configuration
+    business-rules:
+      max-title-length: 200
+      max-description-length: 2000
+      max-tags-count: 10
+      max-dependencies-count: 20
+
+    # Integration settings
+    hasura:
+      webhook-secret: ${HASURA_WEBHOOK_SECRET:your-webhook-secret}
+      timeout-seconds: 10
+
+    # Monitoring and logging
+    monitoring:
+      enabled: true
+      log-validation-requests: true
+      log-performance-metrics: true
+
+logging:
+  level:
+    com.tasker: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web.cors: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/tasker-validation.log
+    max-size: 10MB
+    max-history: 30

@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: postgres
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5000:5432"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0.6
+    ports:
+      - "18000:8080"
+    depends_on:
+      - postgres
+    restart: always
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/postgres
+      KC_DB_USERNAME: postgres
+      KC_DB_PASSWORD: postgrespassword
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+    command: start-dev
+
+  hasura:
+    image: hasura/graphql-engine:v2.36.0
+    ports:
+      - "8000:8080"  # GraphQL endpoint accessible from host
+    depends_on:
+      - postgres
+      - keycloak
+    restart: always
+    environment:
+      HASURA_GRAPHQL_METADATA_DATABASE_URL: postgres://postgres:postgrespassword@postgres:5432/postgres
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "true"
+      HASURA_GRAPHQL_ADMIN_SECRET: myadminsecretkey
+      # Spring Boot Actions server in frontaction container
+      ACTION_BASE_URL: http://frontaction:8080
+
+  frontaction:
+    # Contains BOTH React frontend AND Spring Boot backend
+    # Architecture: React → Hasura → Spring Boot Actions (all in this container)
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ..:/workspace/tasker:cached
+    command: sleep infinity
+    # Note: Frontend serves on port 5173 (Vite), Backend on port 8080 (Spring Boot)
+    # Frontend MUST connect only to Hasura, never direct to Spring Boot
+volumes:
+  db_data:
