@@ -7,7 +7,7 @@
 	"service": "frontaction",
 	"workspaceFolder": "/workspace/${localWorkspaceFolderBasename}",
 	"features": {
-    "ghcr.io/devcontainers/features/node:1": {
+    "ghcr.io/devcontainers/features/node:2": {
       "version": "lts",
       "nodeGypDependencies": true
     }
